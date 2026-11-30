@@ -105,23 +105,38 @@ def skill_star(request, skill_id):
 
 # --- EXPERIENCE API ENDPOINTS ---
 
-@api_view(['GET'])
-@authentication_classes([SessionAuthentication, BasicAuthentication])
+@api_view(['GET', 'POST'])
 def experience_list(request):
-    """Endpoint daftar pengalaman (/api/v1/experiences/)."""
-    experiences = Experience.objects.all()
-    serializer = ExperienceSerializer(experiences, many=True)
-    return Response(serializer.data, status=status.HTTP_200_OK)
+    """
+    Endpoint koleksi pengalaman (/api/v1/experiences/):
+    - GET: Publik, mengembalikan seluruh daftar pengalaman.
+    - POST: Terautentikasi (Token/Session), membuat entri pengalaman baru.
+    """
+    if request.method == 'GET':
+        experiences = Experience.objects.all()
+        serializer = ExperienceSerializer(experiences, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
+    elif request.method == 'POST':
+        # Tolak request anonim secara eksplisit dengan 401 agar klien mobile
+        # dapat memicu alur login ulang saat token tidak valid/kedaluwarsa.
+        if not request.user.is_authenticated:
+            return Response(
+                {"detail": "Authentication credentials were not provided."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        serializer = ExperienceSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 @api_view(['GET'])
-@authentication_classes([SessionAuthentication, BasicAuthentication])
 def experience_detail(request, experience_id):
-    """Endpoint detail pengalaman (/api/v1/experiences/<uuid>/)."""
+    """Endpoint detail satu pengalaman (/api/v1/experiences/<uuid>/)."""
     experience = get_object_or_404(Experience, pk=experience_id)
     serializer = ExperienceSerializer(experience)
     return Response(serializer.data, status=status.HTTP_200_OK)
-
 
 # --- AUTH & PROJECT API ENDPOINTS (TUTORIAL 10) ---
 
